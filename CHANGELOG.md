@@ -32,6 +32,10 @@
   - Don't use "-I" flags in Libs.private
   - Strip whitespace
 
+### Security
+* Tar: Fix off-by-1 heap overflow in `tar_get_name` when concatenating USTAR filename and prefix at full length
+  ([CVE-2026-111273](https://nvd.nist.gov/vuln/detail/cve-2026-111273), first reported by Sumit Chakraborty (@Sumit-2004) in [GHSA-fj4h-mpx9-46qj](https://github.com/advisories/GHSA-fj4h-mpx9-46qj))
+
 ## 1.1.1 (2023-10-23)
 
 ### Fixed
