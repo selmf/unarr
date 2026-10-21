@@ -226,48 +226,61 @@ const char *tar_get_name(ar_archive *ar, bool raw)
 
     ar_archive_tar *tar = (ar_archive_tar *)ar;
     if (!tar->entry.name) {
-        char *name;
+        char *name = NULL;
+        char *prefixed = NULL;
 
-        if (!ar_seek(ar->stream, ar->entry_offset, SEEK_SET))
-            return NULL;
-
-        name = malloc(100 + 1);
-        if (!name || ar_read(ar->stream, name, 100) != 100) {
-            free(name);
-            ar_seek(ar->stream, ar->entry_offset + TAR_BLOCK_SIZE, SEEK_SET);
+        if (!ar_seek(ar->stream, ar->entry_offset, SEEK_SET)) {
             return NULL;
         }
-        name[100] = '\0';
+
+        name = malloc(TAR_NAME_SIZE + 1);
+        if (!name || ar_read(ar->stream, name, TAR_NAME_SIZE) != TAR_NAME_SIZE) {
+            goto name_cleanup;
+        }
+        name[TAR_NAME_SIZE] = '\0';
 
         if (tar->entry.is_ustar) {
-            char *prefixed = malloc(256 + 1);
-            if (!prefixed || !ar_skip(ar->stream, 245) || ar_read(ar->stream, prefixed, 167) != 167) {
-                free(name);
-                free(prefixed);
-                ar_seek(ar->stream, ar->entry_offset + TAR_BLOCK_SIZE, SEEK_SET);
-                return NULL;
+            prefixed = malloc(TAR_USTAR_NAME_PREFIX_SIZE + 1);
+
+            if (!prefixed ||
+                    !ar_seek(ar->stream, ar->entry_offset + TAR_USTAR_NAME_PREFIX_OFFSET, SEEK_SET) ||
+                    ar_read(ar->stream, prefixed, TAR_USTAR_NAME_PREFIX_SIZE) != TAR_USTAR_NAME_PREFIX_SIZE) {
+                        goto name_cleanup;
             }
+            prefixed[TAR_USTAR_NAME_PREFIX_SIZE] = '\0';
+
             if (prefixed[0] != '\0') {
-                prefixed[156] = '\0';
-                strcat(prefixed, "/");
-                strcat(prefixed, name);
+
+                size_t prefix_length = strlen(prefixed);
+                size_t name_length = strlen(name);
+                char *full_name = malloc(prefix_length + 1 + name_length + 1);
+
+                if (!full_name) {
+                    goto name_cleanup;
+                }
+
+                memcpy(full_name, prefixed, prefix_length);
+                full_name[prefix_length] = '/';
+                memcpy(full_name + prefix_length + 1, name, name_length + 1);
+
                 free(name);
-                name = prefixed;
-                prefixed = NULL;
+                name = full_name;
             }
             free(prefixed);
+            prefixed = NULL;
         }
-        else
-            ar_skip(ar->stream, TAR_BLOCK_SIZE - 100);
+        if (!ar_seek(ar->stream, ar->entry_offset + TAR_BLOCK_SIZE, SEEK_SET)) {
+            goto name_cleanup;
+        }
 
         /* name could be in any encoding, assume UTF-8 or whatever (DOS) */
         if (ar_is_valid_utf8(name)) {
             tar->entry.name = name;
-        }
-        else {
+        } else {
             tar->entry.name = ar_conv_dos_to_utf8(name);
             free(name);
         }
+        name = NULL;
         /* normalize path separators */
         if (tar->entry.name) {
             char *p = tar->entry.name;
@@ -275,6 +288,14 @@ const char *tar_get_name(ar_archive *ar, bool raw)
                 *p = '/';
             }
         }
+        return tar->entry.name;
+
+    name_cleanup:
+        free(prefixed);
+        free(name);
+        ar_seek(ar->stream, ar->entry_offset + TAR_BLOCK_SIZE, SEEK_SET);
+        return NULL;
     }
+
     return tar->entry.name;
 }

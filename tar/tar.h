@@ -12,6 +12,13 @@ typedef struct ar_archive_tar_s ar_archive_tar;
 
 #define TAR_BLOCK_SIZE 512
 
+enum tar_header_fields {
+    TAR_NAME_OFFSET = 0,
+    TAR_NAME_SIZE = 100,
+    TAR_USTAR_NAME_PREFIX_OFFSET = 345,
+    TAR_USTAR_NAME_PREFIX_SIZE = 155,
+};
+
 enum tar_filetype {
     TYPE_FILE = '0', TYPE_FILE_OLD = '\0',
     TYPE_HARD_LINK = '1', TYPE_SOFT_LINK = '2',
@@ -19,6 +26,7 @@ enum tar_filetype {
     TYPE_GNU_LONGNAME = 'L',
     TYPE_PAX_GLOBAL = 'g', TYPE_PAX_EXTENDED = 'x',
 };
+
 
 struct tar_entry {
     char *name;
