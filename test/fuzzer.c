@@ -34,6 +34,8 @@ void read_test(ar_stream *stream) {
       break;
     }
 
+    const char * name = ar_entry_get_name(ar);
+
     size_t size = ar_entry_get_size(ar);
     while (size > 0) {
       unsigned char buffer[1024];
