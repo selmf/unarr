@@ -33,6 +33,7 @@ development of unarr, which no longer is maintained.
 * bzip2
 * xz / libLZMA
 * zlib
+* libunrar (optional alternative RAR backend, see below)
 
 #### CMake
 
@@ -56,6 +57,18 @@ specifying:
 ```bash
 cmake .. -DUSE_SYSTEM_BZ2=OFF -DUSE_SYSTEM_LZMA=OFF -DUSE_SYSTEM_ZLIB=OFF
 ```
+
+Instead of the built-in RAR code, the system libunrar library (which provides
+the classic RAR DLL API) can be used as the RAR backend:
+
+```bash
+cmake .. -DUSE_SYSTEM_UNRAR=ON
+```
+
+When enabled, the `rar/*` sources are not compiled, the `unrar/*` backend is
+built instead and the resulting library links against `libunrar`. The API
+header is taken from the system (`<unrar/dll.hpp>`); if it is not in a
+standard location, point `UNRAR_INCLUDE_DIR` at the directory containing it.
 
 Install
 
