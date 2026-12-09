@@ -9,6 +9,7 @@ project(
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 include(CheckIPOSupported)
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 # Require out-of-source builds
 file(TO_CMAKE_PATH "${PROJECT_BINARY_DIR}/CMakeLists.txt" LOC_PATH)
@@ -27,6 +28,8 @@ option(USE_SYSTEM_BZ2 "Build with system bzip2 if possible" ON)
 option(USE_SYSTEM_LZMA "Build with system lzma/xz if possible" ON)
 option(USE_SYSTEM_ZLIB "Build with system zlib if possible" ON)
 option(USE_ZLIB_CRC "Use zlib crc32" OFF)
+option(USE_SYSTEM_UNRAR
+       "Use the system libunrar library instead of the built-in rar code" OFF)
 
 option(BUILD_SHARED_LIBS "Build ${PROJECT_NAME} as a shared library" ON)
 
@@ -95,15 +98,6 @@ add_library(
   lzmasdk/Ppmd7Dec.c
   lzmasdk/Ppmd7aDec.c
   lzmasdk/Ppmd8Dec.c
-  rar/lzss.h
-  rar/rar.h
-  rar/rarvm.h
-  rar/filter-rar.c
-  rar/uncompress-rar.c
-  rar/huffman-rar.c
-  rar/rar.c
-  rar/rarvm.c
-  rar/parse-rar.c
   tar/tar.h
   tar/parse-tar.c
   tar/tar.c
@@ -113,6 +107,48 @@ add_library(
   zip/parse-zip.c
   zip/uncompress-zip.c
   zip/zip.c)
+
+# RAR backend: the built-in rar/ code by default, or the system libunrar
+# library if USE_SYSTEM_UNRAR is enabled.
+if(USE_SYSTEM_UNRAR)
+  find_package(UNRAR REQUIRED)
+  target_sources(unarr PRIVATE unrar/unrar.h unrar/unrar.c)
+  target_include_directories(unarr PRIVATE ${UNRAR_INCLUDE_DIR})
+  target_link_libraries(unarr PRIVATE UNRAR::UNRAR)
+  target_compile_definitions(unarr PRIVATE HAVE_LIBUNRAR)
+  # RARLAB's dll.hpp only declares its types when _UNIX is defined (as it is
+  # in the upstream unrar build); on systems shipping the plain C header this
+  # define is a no-op. On Windows the types come from <windows.h> instead, so
+  # only non-Windows builds set _UNIX. Scoped to unrar.c so nothing else is
+  # affected.
+  if(NOT WIN32)
+    set_source_files_properties(
+      unrar/unrar.c PROPERTIES COMPILE_DEFINITIONS "_UNIX")
+  endif()
+  # Add libunrar to libunarr.pc: Requires.private if it ships a .pc file,
+  # otherwise Libs.private.
+  find_package(PkgConfig)
+  if(PKG_CONFIG_FOUND)
+    pkg_check_modules(PC_UNRAR QUIET unrar)
+  endif()
+  if(PC_UNRAR_FOUND)
+    list(APPEND PROJECT_REQUIRES_PRIVATE "unrar")
+  else()
+    list(APPEND PROJECT_LIBS_PRIVATE "-lunrar")
+  endif()
+else()
+  target_sources(
+    unarr
+    PRIVATE rar/lzss.h
+            rar/rar.h
+            rar/rarvm.h
+            rar/filter-rar.c
+            rar/uncompress-rar.c
+            rar/huffman-rar.c
+            rar/rar.c
+            rar/rarvm.c
+            rar/parse-rar.c)
+endif()
 
 # Set version in header
 configure_file(unarr.h.in unarr.h @ONLY)
