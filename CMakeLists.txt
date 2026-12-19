@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25...4.2 FATAL_ERROR)
 
 project(
   unarr
-  VERSION 1.2.0
+  VERSION 1.2.2
   DESCRIPTION "A decompression library for rar, tar, 7z and zip files."
   LANGUAGES C)
 
